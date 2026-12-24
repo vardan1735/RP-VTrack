@@ -96,7 +96,10 @@ def _run_docker(adapter: HybridAdapter, workspace: Path, log: Path, timeout: int
         "--platform", "linux/amd64", "--cpus", str(cpus), "--network", "none",
         "--mount", f"type=bind,src={workspace.resolve()},dst=/workspace",
         "--workdir", "/workspace", "-e", "XYCE_PLUGIN_PATH=/workspace",
-        adapter.image, "python3", adapter.lock["hybrid_model"]["model_entry"],
+        adapter.image, "/bin/bash", "-ic",
+        'export XYCE_PLUGIN_PATH=/workspace; exec "$@"',
+        "rpvtrack", "python3",
+        adapter.lock["hybrid_model"]["model_entry"],
     ]
     with log.open("x", encoding="utf-8") as handle:
         try:

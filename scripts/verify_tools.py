@@ -335,7 +335,14 @@ def docker_exec(
     if extra_mount:
         cmd[-1:-1] = ["--mount", f"type=bind,src={extra_mount.resolve()},dst=/smoke"]
     try:
-        return run_command(cmd + args, cwd=ROOT, log=log, timeout=timeout)
+        return run_command(
+            cmd + [
+                "/bin/bash", "-ic",
+                'export XYCE_PLUGIN_PATH=/workspace; exec "$@"',
+                "rpvtrack", *args,
+            ],
+            cwd=ROOT, log=log, timeout=timeout,
+        )
     except RuntimeError:
         # Only the uniquely named container created by this call is eligible for cleanup.
         try:
