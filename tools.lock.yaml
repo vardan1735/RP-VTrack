@@ -9,7 +9,7 @@ sources:
   ramulator:
     url: https://github.com/CMU-SAFARI/ramulator2.git
     ref: HEAD
-    commit: null
+    commit: 7bead6cb7c4b03e095c6d4769ae3181a8e0bf6da
     path: external/ramulator2
     build_profile: ramulator-2.1
   hybrid:
