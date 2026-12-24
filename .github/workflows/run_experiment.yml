@@ -1,0 +1,65 @@
+name: Run selected phase
+"on":
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Select a bounded software or native diagnostic phase
+        type: choice
+        required: true
+        default: report-demo
+        options:
+          - traces
+          - baseline
+          - electrical-inventory
+          - model-demo
+          - rp-vtrack-demo
+          - performance-demo
+          - native-smoke
+          - report-demo
+permissions:
+  contents: read
+jobs:
+  run_phase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHON_BIN: python
+      MPLBACKEND: Agg
+      PHASE: ${{ inputs.phase }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Prepare only the required toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$PHASE" in
+            native-smoke)
+              bash scripts/setup_tools.sh --scope ramulator --jobs 2
+              ;;
+            electrical-inventory)
+              bash scripts/setup_tools.sh --scope electrical --fetch-only
+              ;;
+            traces|baseline|model-demo|rp-vtrack-demo|performance-demo|report-demo)
+              bash scripts/setup_tools.sh --scope python
+              ;;
+            *) exit 2 ;;
+          esac
+      - name: Execute phase
+        shell: bash
+        run: |
+          .venv/bin/python scripts/run_phase.py "$PHASE" --output "results/generated/automation/phase-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+      - name: Upload phase and setup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: phase-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            results/setup/
+            results/generated/automation/
+          if-no-files-found: warn
+          retention-days: 14

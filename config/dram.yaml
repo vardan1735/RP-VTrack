@@ -1,0 +1,101 @@
+# RP-VTrack B01 — project-level DRAM settings (not a native Ramulator config).
+schema_version: 1
+config_type: dram
+tool_lock: tools.lock.yaml
+default_profile: ddr4_ramulator
+profiles:
+  ddr4_ramulator:
+    purpose: common architectural baseline for all compared policies
+    status: documented_preset_pending_runtime_resolution
+    source: https://github.com/CMU-SAFARI/ramulator2
+    ramulator:
+      standard: DDR4
+      organization_preset: DDR4_8Gb_x8
+      timing_preset: DDR4_2400R
+      channels: 1
+      ranks_per_channel: 1
+      channel_width_bits: 64
+      cache_line_bytes: 64
+      scheduler: FRFCFS
+      refresh_manager: AllBank
+      row_policy: Open
+      alternative_row_policy:
+        name: ClosedCAP
+        cap: 1
+      address_mapper: RoBaRaCoCh
+      channel_mapper: CacheLineInterleave
+    # Resolve exact geometry and all timing constraints from the pinned
+    # simulator. Never substitute paper timings or rounded JEDEC values.
+    resolve_from_pinned_simulator:
+      required: true
+      geometry_fields: [channels, ranks_per_channel, bank_groups_per_rank, banks_per_bank_group, rows_per_bank, columns_per_row, cache_line_bytes]
+      required_timing_fields: [tCK, tRAS, tRP, tRC, tRCD, tRRD_S, tRRD_L, tFAW, tRFC, tREFI]
+      additional_constraints: all_applicable_command_pair_constraints
+      output: results/generated/config/dram_resolved.json
+      missing_or_mismatched_value: abort
+    refresh:
+      nominal_full_array_window_ns: 64000000
+      command_interval_and_latency: resolve_from_preset
+      physical_row_coverage: known_rows_only
+  # Historical paper reference, not a runnable preset or a calibration
+  # target for the DDR4 model. Preserve the reported values as written.
+  vtrack_paper_ddr5_reference:
+    purpose: baseline_paper_context
+    status: reference_only
+    source: "VTrack (HOST 2026), Table I, doi:10.1109/HOST68814.2026.11604817"
+    standard: DDR5
+    reported_clock_GHz: 2.4
+    memory_capacity_GiB: 64
+    channels: 2
+    subchannels_per_channel: 2
+    ranks_per_subchannel: 1
+    banks_per_rank: 32
+    rows_per_bank: 65536
+    row_bytes: 8192
+    subchannel_width_bytes: 4
+    burst_length: 16
+    reported_timing_ns:
+      tRP: 16.6
+      tRCD: 16.6
+      tCL: 16.6
+      tRC: 48.6
+    executable: false
+
+event_contract:
+  format: csv
+  timestamp_unit: ns
+  # Simulator-origin logs retain integer cycle and the exact resolved tCK
+  # representation (in run metadata); use cycles for legality checks.
+  required_fields:
+    - run_id
+    - event_id
+    - timestamp_ns
+    - command
+    - channel
+    - rank
+    - bank_group
+    - bank
+    - row
+    - origin
+    - pattern
+    - case_id
+  optional_fields: [cycle, column, request_id, action_id, parent_event_id, scope, affected_rows, phase]
+  commands: [ACT, PRE, PREA, RD, WR, RDA, WRA, REF, REF_COMPLETE, RESTORE_COMPLETE, END]
+  origins: [workload, periodic_refresh, mitigation, metadata, synthetic_fixture]
+  phase_values: [warmup, measurement]
+  sort_order: [timestamp_ns, event_id]
+  same_timestamp_order: explicit_source_event_order
+  null_address: null
+  bank_key: [channel, rank, bank_group, bank]
+  row_key: [channel, rank, bank_group, bank, row]
+  # Row is null for commands with rank/bank scope or END. Do not invent
+  # row identities for ordinary all-bank REF, or assume REF refreshes all rows.
+  broad_refresh_requires_explicit_affected_rows_for_victim_reset: true
+  synthetic_physical_adjacency:
+    enabled_only_for_synthetic_cases: true
+    model: consecutive_local_rows_within_bank
+    out_of_range: skip
+    wraparound: false
+    actual_address_mapping: require_explicit_physical_mapping
+  auto_precharge: resolve_actual_close_time_or_reject
+  unresolved_command_or_timing: abort

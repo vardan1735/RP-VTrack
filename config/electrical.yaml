@@ -1,0 +1,122 @@
+# RP-VTrack B05 — DRAM_ReadDist_Sim integration contract.
+# Paths inside the upstream source follow the README supplied by the user.
+schema_version: 1
+config_type: electrical
+tool_lock: tools.lock.yaml
+source_key: hybrid
+reference:
+  paper: https://ssrn.com/abstract=6520520
+  repository: https://github.com/Eddemirel/DRAM_ReadDist_Sim
+  calibration_population: authors_Samsung_DDR4_measurements
+  claim_scope: model_based_simulation_only
+runtime:
+  backend: xyce_verilog_a
+  container_settings_source: tools.lock.yaml
+  container_workspace: /workspace
+  isolate_each_run: true
+  preserve_upstream_source: true
+  require_pinned_commit_and_image_digest: true
+  plugin_from_lock: true
+  calibrated_fit_from_lock: true
+  config_entry_from_lock: true
+  library: dram.lib
+  array_generator: dram_array.py
+  monte_carlo_entry: montecarlo.py
+  quick_check_entry: main.py
+  parameter_config_objects: [MONTE_CARLO_CONFIG, VARIATION_CONFIG]
+  resolve_exact_parameter_schema_before_overrides: true
+  unsupported_override: abort
+  timeouts_from_lock: true
+  max_parallel_cases: 1
+  compile_and_verify_plugin_before_run: true
+  environment:
+    XYCE_PLUGIN_PATH: /workspace
+calibration:
+  scale: 1.0
+  use_shipped_variation_config: true
+  use_shipped_representative_fit: true
+  preserve_physical_current_magnitude: true
+  preserve_emulator_to_xyce_k_switch_adjustment: true
+  parameter_units: resolve_from_upstream_source
+  raw_measurement_data:
+    redistributed: false
+    path_from_lock: true
+    columns: [Row, Column, Hammer Count, Iter, Test, Side, Off Time]
+    independent_refitting: disabled_without_authorized_raw_measurements
+  precomputed_reference_paths: [results, figures, data]
+  raw_data_absence_is_not_a_smoke_test_failure: true
+  report_origin_of_fit: authors_shipped_measurement_calibration
+emulator:
+  path: rhrp/
+  cpu_reference: ref_edgepulse
+  gpu_loss: JointGpuLoss
+  default_backend: cpu_reference
+  gpu_optional: true
+  import_and_signature_validation_required: true
+  use_for: [fast_characterization, parameter_sensitivity, candidate_estimator_calibration]
+  cross_check_with_xyce: true
+  independent_validation_backend: xyce
+  analysis_scripts:
+    - analysis/fit_results.py
+    - analysis/rh_offtime.py
+    - analysis/plot_rowpress.py
+    - analysis/rowpress_temperature.py
+    - analysis/mc_convergence.py
+    - analysis/oat_sensitivity.py
+    - analysis/analyze_bc.py
+  scripts_requiring_raw_measurements: inspect_dependencies_before_execution
+
+execution:
+  default_stage: inventory
+  stages:
+    inventory:
+      run_electrical_simulation: false
+      required_artifacts: [config.py, dram_array.py, montecarlo.py, dram.lib, rhrp, results/theta_representative.json]
+    reproduce_upstream:
+      use_unmodified_config: true
+      entry: config.py
+      explicit_opt_in_required: true
+    smoke:
+      status: pending_upstream_cli_inspection
+      monte_carlo_sample_budget: 2
+      # Budgets are project requests, not known upstream CLI flags.
+      selection: smallest_supported_case
+      fail_if_cannot_enforce_budget: true
+    characterization:
+      conditions_from: config/disturbance.yaml
+      pilot_sample_budget_per_condition: 16
+      full_sample_budget_per_condition: 128
+      convergence_check_required: true
+      stage_full_requires_explicit_opt_in: true
+  seeds:
+    smoke: [1729]
+    calibration: [20261, 20262, 20263]
+    validation: [20271, 20272, 20273]
+  output_root: results/raw/electrical
+  retain_failed_runs_and_logs: true
+  expected_output_folder_glob: "MC_*"
+  variation_table_candidates: [variation_table.csv, varation_table.csv]
+  waveform_directory: waveforms
+  require_fresh_nonempty_output: true
+  reject_ambiguous_multiple_variation_tables: true
+
+metrics:
+  voltage_unit: V
+  current_unit: A
+  charge_unit: C
+  time_unit: ns
+  temperature_unit: degC
+  convert_time_from_explicit_upstream_unit: true
+  # Voltage/charge direction and failure criterion are model-dependent.
+  failure_criterion: from_verified_upstream_readout
+  missing_failure_criterion: reject_failure_classification
+  waveform_columns: resolve_from_upstream_schema
+  storage_node_voltage: if_exposed
+  integrated_disturbance_current: if_component_and_polarity_verified
+  charge_loss: if_capacitance_and_node_definition_verified
+  hcfirst: first_model_detected_bitflip_activation_count
+  nonflip_hcfirst: right_censored_at_observed_activation_count
+  ber_denominator: observed_valid_victim_cells
+  missing_or_failed_samples: report_separately_not_count_as_nonflips
+  preserve_cell_sample_and_case_ids: true
+  comparison_to_retention_control: matched_elapsed_time_and_initial_condition

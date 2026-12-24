@@ -1,0 +1,98 @@
+# RP-VTrack B06 — workload and evaluation manifest.
+schema_version: 1
+config_type: workloads
+dram_config: config/dram.yaml
+disturbance_config: config/disturbance.yaml
+baseline_config: config/vtrack.yaml
+proposed_config: config/rp_vtrack.yaml
+default_suite: smoke
+output_root: results/generated/workloads
+seed: 1729
+suites:
+  smoke:
+    purpose: deterministic_parser_controller_and_policy_smoke_tests
+    source: internally_generated_synthetic_memory_requests
+    requests_per_workload: 2000
+    warmup_requests: 0
+    request_size_bytes: 64
+    workloads:
+      - id: sequential_read
+        generator: sequential
+        read_fraction: 1.0
+      - id: sequential_write
+        generator: sequential
+        read_fraction: 0.0
+      - id: random_mixed
+        generator: uniform_random
+        read_fraction: 0.7
+      - id: locality_mixed
+        generator: locality_mixed
+        read_fraction: 0.7
+        hot_fraction_of_addresses: 0.1
+        hot_access_probability: 0.8
+    working_set_bytes: 1048576
+    address_space: resolved_simulated_memory_only
+    request_arrival: same_fixed_trace_for_all_policies
+    purpose_limit: not_scientific_performance_evidence
+  controlled_disturbance:
+    purpose: compare_victim_tracking_on_timing_valid_simulated_events
+    source: config/disturbance.yaml
+    representation: canonical_command_events
+    run_directly_in_request_only_frontend: false
+    requires_command_replay_support_for_architectural_claims: true
+    include_known_restoration_and_epoch_tests: true
+  memory_performance:
+    purpose: measure_memory_system_cost_not_full_cpu_ipc
+    source: internally_generated_synthetic_memory_requests
+    workload_definitions_from: smoke
+    requests_per_workload: 200000
+    warmup_requests: 20000
+    minimum_measurement_time_ns: 64000000
+    completion_rule: satisfy_request_count_and_time_then_drain_inflight
+    maximum_requests_per_workload: 2000000
+    if_duration_unmet: mark_incomplete_not_full_epoch_evidence
+    working_set_bytes: 67108864
+    seeds: [1729, 1730, 1731]
+    use_identical_arrivals_and_addresses_between_policies: true
+    preserve_tracker_state_after_warmup: true
+    report_measurement_interval_only: true
+  paper_reference:
+    status: reference_only_external_traces_not_supplied
+    source: "VTrack HOST 2026, Section VII and Table II"
+    original_simulator: ChampSim_plus_modified_DRAMSim3
+    cores: 8
+    warmup_instructions_per_core: 50000000
+    measurement_instructions_per_core: 500000000
+    selected_workloads:
+      SPEC2017: [602.gcc, 605.mcf, 607.cactuBSSN, 620.omnetpp, 627.cam4, 649.fotonik3d]
+      Ligra: [BellmanFord-lj, BFS-Bitvector-lj, BFSCC-lj, BFS-lj, CF-lj, Components-lj, Components-Shortcut-lj, MIS-lj, PageRank-lj, PageRankDelta-lj, Radii-lj, Triangle-lj]
+      PARSEC: [canneal, facesim, fluidanimate, raytrace, streamcluster]
+      GAP: [bc-12, bfs-3, cc-6, sssp-5]
+    external_trace_manifest: null
+    require_trace_license_hash_and_compatible_frontend: true
+    allow_claim_of_paper_ipc_reproduction: false
+
+comparison:
+  policies: [unprotected, vtrack_paper_timed, conservative_threshold_and_cap, rp_vtrack_calibrated]
+  compare_using: same_DRAM_preset_workloads_and_resolved_timing
+  unimplemented_or_unvalidated_policy: mark_blocked_not_pass
+  metrics:
+    - requests_completed
+    - simulated_measurement_time_ns
+    - mean_read_latency_ns
+    - p95_read_latency_ns
+    - bandwidth_bytes_per_second
+    - row_hits
+    - row_misses
+    - row_conflicts
+    - ACT_count
+    - periodic_refresh_commands
+    - targeted_victim_refresh_completed_count
+    - forced_precharges
+    - tracking_metadata_bits
+  optional_metrics_if_truly_modelled: [energy_joules, ipc, cache_capacity_loss_bytes]
+  energy_scope: explicitly_state_per_device_or_per_rank
+  missing_metric: null
+  provenance:
+    require: [run_id, case_id, git_commit, tool_lock_hash, resolved_config_hash, trace_hash, seed, policy_id, runtime_version]
+    report_failures_separately: true

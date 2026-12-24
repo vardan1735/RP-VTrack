@@ -1,0 +1,88 @@
+# RP-VTrack B02 — controlled simulation scenarios and electrical features.
+schema_version: 1
+config_type: disturbance
+dram_config: config/dram.yaml
+electrical_config: config/electrical.yaml
+scope: synthetic_simulation_only
+references:
+  rowhammer: https://doi.org/10.1109/ISCA.2014.6853210
+  rowpress: https://arxiv.org/abs/2306.17061
+  hybrid: https://ssrn.com/abstract=6520520
+
+features:
+  tAggOn_ns: ACT_to_effective_PRE_of_same_activation
+  tAggOff_ns: effective_PRE_to_next_ACT_to_same_row
+  delta_A2A_ns: ACT_to_next_ACT_to_same_row
+  current_open_age_ns: evaluation_time_minus_last_ACT_if_still_open
+  activation_count: count_ACT_commands_not_memory_requests
+  # Missing terminal next ACT is right-censored, not a zero off-time.
+  terminal_off_time: null
+  terminal_open_interval: censored_at_end_timestamp
+  off_time_available_at: next_ACT
+  predicted_off_time_for_online_policy: prohibited
+  require_event_id_links: true
+  require_legal_command_schedule: true
+
+# Small, deterministic project-chosen fixtures for functional regression.
+# No physical bit-flip threshold is implied by these counts or contrasts.
+functional:
+  seed: 1729
+  activation_counts: [1, 2, 4, 16]
+  patterns: [single_sided, double_sided, many_sided, mixed]
+  distance_examples: [1, 2, 4]
+  topology: synthetic_physical_adjacency
+  row_data_patterns: [all_zero, all_one, checkerboard, inverse_checkerboard]
+  reference_on_multiplier_of_resolved_tRAS: 1
+  # Enforce max(tRP, tRC - active_duration) and all other constraints.
+  reference_off_policy: minimum_legal
+  refresh_modes:
+    - explicit_known_row_refresh
+    - tracker_epoch_reset
+  invalid_timing_fixtures:
+    - precharge_before_minimum_active_time
+    - activate_before_precharge_recovery
+    - exceed_four_activate_window
+    - access_closed_bank
+    - missing_effective_auto_precharge
+  invalid_schedule_behavior: reject_with_event_id_and_constraint
+
+# Group E uses the hybrid source's shipped supported operating points.
+# These are *experiment designs*, not newly calibrated device parameters.
+characterization:
+  status: pending_upstream_inventory_and_smoke_test
+  source_conditions: upstream_supported_conditions_manifest
+  source_conditions_manifest: results/generated/electrical/supported_conditions.json
+  default_pattern: single_sided
+  design:
+    - id: activation_count_control
+      vary: activation_count
+      hold_fixed: [tAggOn_ns, tAggOff_ns, topology, initial_state, temperature_C, seed]
+    - id: active_duration_control
+      vary: tAggOn_ns
+      hold_fixed: [activation_count, tAggOff_ns, topology, initial_state, temperature_C, seed]
+    - id: off_duration_control
+      vary: tAggOff_ns
+      hold_fixed: [activation_count, tAggOn_ns, topology, initial_state, temperature_C, seed]
+    - id: temporal_interaction
+      vary: [tAggOn_ns, tAggOff_ns]
+      hold_fixed: [activation_count, topology, initial_state, temperature_C, seed]
+    - id: mixed_history_validation
+      vary: ordered_legal_activation_history
+      hold_fixed: [topology, initial_state, temperature_C, seed]
+  permitted_conditions: intersect_upstream_support_with_timing_legality
+  matched_controls: [no_disturbance_retention, minimum_legal_active_duration]
+  off_time_definition_for_multiple_rows: same_aggressor_not_global_idle
+  impossible_independent_axis: mark_infeasible_do_not_silently_change_held_constants
+  retention_control_match: [elapsed_time, initial_state, temperature_C, sample_id]
+  distance_beyond_circuit_support: baseline_model_only_label_as_assumption
+  use_precomputed_data_as: author_reference_not_new_measurement
+  split:
+    grouping_fields: [condition_family_id, parameter_draw_id]
+    rule: neither_condition_family_nor_parameter_draw_may_cross_partitions
+    assignment: assign_condition_families_and_parameter_draws_before_generating_cases
+    calibration_fraction: 0.7
+    validation_fraction: 0.3
+    seed: 2026
+    hold_out_entire_pattern_history: true
+    require_nonempty_both_partitions: true
+    split_before_fitting: true

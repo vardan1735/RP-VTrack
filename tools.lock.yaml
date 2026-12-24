@@ -1,0 +1,37 @@
+schema_version: 1
+python:
+  supported_minor_versions: ["3.11", "3.12"]
+  dependency_file: requirements.txt
+
+# Initial source references are bootstrap selectors, not immutable pins.
+# `setup_tools.sh --resolve` records each actual resolved commit atomically.
+sources:
+  ramulator:
+    url: https://github.com/CMU-SAFARI/ramulator2.git
+    ref: HEAD
+    commit: null
+    path: external/ramulator2
+    build_profile: ramulator-2.1
+  hybrid:
+    url: https://github.com/Eddemirel/DRAM_ReadDist_Sim.git
+    ref: HEAD
+    commit: null
+    path: external/DRAM_ReadDist_Sim
+    build_profile: authors-docker-xyce
+docker:
+  tag: docker.io/eddemirel13/xyce:amd64-v1
+  digest: null
+  platform: linux/amd64
+  cpus: 2
+hybrid_model:
+  modules:
+    - va_modules/Isub.va
+    - va_modules/edge_pulse_rev.va
+    - va_modules/senseamp.va
+  plugin: dram_bundle.so
+  model_entry: config.py
+  calibrated_fit: results/theta_representative.json
+  raw_measurement_csv: data/sasa1b_cells.csv
+  raw_data_redistributed: false
+  plugin_timeout_seconds: 900
+  model_timeout_seconds: 1800

@@ -1,0 +1,73 @@
+# RP-VTrack B03 — original VTrack baseline; preserve paper semantics.
+schema_version: 1
+config_type: vtrack
+dram_config: config/dram.yaml
+reference:
+  title: "VTrack: Defending Against All Rowhammer Attack Patterns by Tracking Victim Rows"
+  doi: 10.1109/HOST68814.2026.11604817
+  model_sections: ["III-A", "III-C", "V-A", "V-C", "VI"]
+  evaluation_sections: ["VII", "Table I", "Table II"]
+# Thresholds here are paper comparison settings, NOT measured DDR4 HCfirst.
+default_profile: paper_functional
+profiles:
+  paper_functional:
+    implementation: ideal_sparse_victim_counters
+    charge_loss_unit: adjacent_victim_loss_per_reference_activation
+    TRH: 64
+    blast_radius: 1
+    decay_factor: 2
+    threshold_mode: paper_unsynchronized_half_threshold
+    tracker_epoch_ns: 64000000
+    threshold_comparison: greater_or_equal
+    integer_scaling: decay_factor_power_blast_radius_minus_one
+    increment: decay_factor_power_blast_radius_minus_distance
+    threshold: scale_times_TRH
+    trigger_threshold: floor_scaled_threshold_divided_by_two
+    on_ACT: reset_activated_row_then_update_neighbor_counters
+    on_targeted_refresh: treat_as_ACT_for_neighbor_disturbance
+    on_tracker_epoch: clear_all_counters
+    on_periodic_REF_without_row_identity: no_inferred_row_reset
+    # Paper abstracts mitigation as immediate; explicitly distinguish the
+    # logical baseline from a timed replay with real queueing/completion.
+    mitigation_timing: abstract_immediate
+    counter_overflow: use_unbounded_integer_for_reference
+    recursion_handling: iterative_queue
+    boundary: no_wraparound_in_synthetic_bank
+  paper_timed_comparison:
+    inherits: paper_functional
+    mitigation_timing: explicit_queue_and_completion
+    on_ACT: update_neighbor_counters_then_schedule_own_restoration
+    reset_on: refresh_completion
+    activation_restore: resolved_restore_completion
+    report_threshold_overshoot: true
+
+sweeps:
+  paper_TRH_values: [32, 64, 128, 256, 512, 1024]
+  paper_blast_radius_values: [1, 2, 4]
+  # BR>1 values are a paper spatial-model assumption, not automatically
+  # validated for the hybrid circuit or physical neighborhoods.
+  decay_factor: 2
+
+paper_llc_reference:
+  status: reference_metadata_not_implemented_by_sparse_tracker
+  associativity: 16
+  total_sets: 16384
+  line_bytes: 64
+  victim_id_bits: 23
+  set_index_bits: 14
+  tag_bits: 9
+  state_bits_per_set: 2
+  reserved_ways_by_state: [0, 1, 2, 8]
+  direct_mapped_state: 3
+  max_reserved_ways: 8
+  backing_store_variant: VTrack-MM
+  memory_mapped_fallback_policy: derive_from_counter_width_geometry_and_cache_capacity
+  model_cache_capacity_effects: false
+  model_cache_access_latency: false
+  report_as_full_paper_performance_reproduction: false
+
+paper_reference_vectors:
+  # Expected logical values (not empirical thresholds); Group D/J tests.
+  - {TRH: 64, blast_radius: 1, scale: 1, increments: [1], scaled_threshold: 64, trigger_threshold: 32}
+  - {TRH: 64, blast_radius: 2, scale: 2, increments: [2, 1], scaled_threshold: 128, trigger_threshold: 64}
+  - {TRH: 64, blast_radius: 4, scale: 8, increments: [8, 4, 2, 1], scaled_threshold: 512, trigger_threshold: 256}

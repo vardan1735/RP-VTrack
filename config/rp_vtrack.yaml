@@ -1,0 +1,94 @@
+# RP-VTrack B04 — proposed mitigation, explicitly experimental.
+schema_version: 1
+config_type: rp_vtrack
+dram_config: config/dram.yaml
+disturbance_config: config/disturbance.yaml
+baseline_config: config/vtrack.yaml
+electrical_config: config/electrical.yaml
+status: research_candidate_not_validated
+default_profile: calibrated_temporal
+profiles:
+  calibrated_temporal:
+    victim_state_unit: normalized_damage_fraction
+    # 1.0 will mean the chosen, documented circuit-model failure limit.
+    # No assumption that voltage loss is linear in time or equivalent to HCfirst.
+    normalized_failure_limit: 1.0
+    estimator:
+      state_model: calibrated_lookup_or_state_transition
+      artifact: data/calibration/temporal_estimator.json
+      require_artifact: true
+      require_held_out_validation: true
+      require_monotonicity: false
+      allow_extrapolation: false
+      unknown_or_unsupported_condition: block_scientific_run
+      update_includes_activation_and_open_time: true
+      add_original_vtrack_increment: false
+      account_for_off_time: at_next_same_row_ACT
+      missing_observed_history: explicit_missing_feature
+      unsupported_spatial_distance: block_scientific_run
+      online_updates: [ACT, open_age_checkpoint, effective_PRE, restoration]
+      # Ongoing damage must be considered before PRE; incremental
+      # accounting must not count the same interval a second time.
+      on_time_accounting: incremental_nonoverlapping_intervals
+      open_age_checkpoint: next_model_boundary_or_deadline
+    tracking:
+      key: full_bank_and_row_identity
+      state_scope: victim_row
+      reset_mode: known_restoration_completion
+      reset_on_periodic_REF_without_row_identity: false
+      epoch_reset_policy: no_unobserved_physical_reset
+      preserve_open_aggressor_state_across_epochs: true
+      count_disturbance_from_mitigation: true
+      count_disturbance_from_metadata: true
+    mitigation:
+      # Exploratory, dimensionless trigger; must be checked against
+      # held-out circuit-model risk and actual scheduling latency.
+      trigger_fraction: 0.5
+      comparison: greater_or_equal
+      action: targeted_victim_refresh
+      queue: deterministic_fifo
+      deduplicate_pending_victim: true
+      reset_only_on_completion: true
+      account_for_pending_damage: true
+      require_resolved_completion_latency: true
+      unresolved_or_unbounded_queue_delay: block_scientific_run
+      record_missed_deadline_and_overshoot: true
+      row_open_guard:
+        enabled: true
+        limit_source: validated_estimator_and_timing_budget
+        max_open_ns: null
+        unresolved_limit: block_scientific_run
+        force_close_only_when_legal: true
+        reserve_time_for_precharge_and_refresh: true
+
+  conservative_threshold_and_cap:
+    status: comparison_candidate_not_claimed_safe
+    inherits_spatial_policy_from: paper_timed_comparison
+    # Compare against a simpler non-temporal policy with matched validation.
+    threshold_multiplier_of_paper_trigger: 0.5
+    row_open_guard:
+      enabled: true
+      limit_source: validated_conservative_operating_point
+      max_open_ns: null
+      unresolved_limit: block_scientific_run
+      force_close_only_when_legal: true
+    reset_only_on_completion: true
+
+ablation:
+  - id: original_vtrack
+    temporal_estimator: false
+    open_time_guard: false
+  - id: threshold_and_cap
+    temporal_estimator: false
+    open_time_guard: true
+  - id: rp_vtrack_full
+    temporal_estimator: true
+    open_time_guard: true
+
+validation:
+  reference_oracle: held_out_xyce_circuit_outputs
+  # Group F/G must evaluate actual bit-flip/voltage outcomes from a
+  # separate held-out circuit run, not use the fitted estimator as truth.
+  compare_against_same_conditions: true
+  report: [missed_dangerous_victims, false_positives, threshold_overshoot, mitigation_deadline_misses, targeted_refreshes, metadata_bits, latency_ns, bandwidth_bytes_per_second]
+  acceptance: report_tradeoff_no_presumed_security_or_performance_improvement

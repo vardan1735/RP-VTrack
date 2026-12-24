@@ -1,0 +1,55 @@
+name: Setup tools
+"on":
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Toolchain scope
+        type: choice
+        options: [python, ramulator, xyce, electrical, all]
+        default: python
+      resolve_pins:
+        description: Resolve missing upstream pins in this runner (review downloaded lock)
+        type: boolean
+        default: false
+      fetch_only:
+        description: Fetch source only; skip native builds and verification
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PYTHON_BIN: python
+      MPLBACKEND: Agg
+      SCOPE: ${{ inputs.scope }}
+      RESOLVE_PINS: ${{ inputs.resolve_pins }}
+      FETCH_ONLY: ${{ inputs.fetch_only }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Set up selected tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SCOPE" in python|ramulator|xyce|electrical|all) ;; *) exit 2 ;; esac
+          args=(--scope "$SCOPE" --jobs 2)
+          if [[ "$RESOLVE_PINS" == true ]]; then args+=(--resolve); fi
+          if [[ "$FETCH_ONLY" == true ]]; then args+=(--fetch-only); fi
+          bash scripts/setup_tools.sh "${args[@]}"
+      - name: Upload setup records and candidate lock
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: tool-setup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            results/setup/
+            tools.lock.yaml
+          if-no-files-found: warn
+          retention-days: 14

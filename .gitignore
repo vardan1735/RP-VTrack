@@ -1,0 +1,43 @@
+# Python environments and build products
+/.venv/
+/venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/.pytest_cache/
+/.ruff_cache/
+/.mypy_cache/
+/.coverage
+/htmlcov/
+/dist/
+/build/
+*.so
+*.o
+*.a
+
+# External source, generated toolchain and simulation data
+/external/
+/.toolchain/
+/data/raw/
+/data/interim/
+/data/calibration/
+/data/validation/
+/results/setup/
+/results/raw/
+/results/generated/
+*.prn
+*.raw
+*.vcd
+
+# Local editor settings and credentials
+.vscode/
+.idea/
+.DS_Store
+*.swp
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Preserve tracked source, configuration, lock file and curated results.
