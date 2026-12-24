@@ -20,7 +20,7 @@ sources:
     build_profile: authors-docker-xyce
 docker:
   tag: docker.io/eddemirel13/xyce:amd64-v1
-  digest: null
+  digest: sha256:295107b427c4e9a96d80c8c2a3159aa45362c73849f9d702dc181c39019df0b5
   platform: linux/amd64
   cpus: 2
 hybrid_model:
