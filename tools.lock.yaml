@@ -15,7 +15,7 @@ sources:
   hybrid:
     url: https://github.com/Eddemirel/DRAM_ReadDist_Sim.git
     ref: HEAD
-    commit: null
+    commit: fde011b885b41b90b30dfe928ac0f3443d325a9e
     path: external/DRAM_ReadDist_Sim
     build_profile: authors-docker-xyce
 docker:
@@ -25,9 +25,9 @@ docker:
   cpus: 2
 hybrid_model:
   modules:
-    - va_modules/Isub.va
-    - va_modules/edge_pulse_rev.va
-    - va_modules/senseamp.va
+    - vA_modules/Isub.va
+    - vA_modules/edge_pulse_rev.va
+    - vA_modules/senseamp.va
   plugin: dram_bundle.so
   model_entry: config.py
   calibrated_fit: results/theta_representative.json

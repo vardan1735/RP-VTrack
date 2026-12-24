@@ -23,7 +23,7 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 IMAGE_TAG = "docker.io/eddemirel13/xyce:amd64-v1"
 SOURCE_URL = "https://github.com/Eddemirel/DRAM_ReadDist_Sim.git"
-MODULES = ("va_modules/Isub.va", "va_modules/edge_pulse_rev.va", "va_modules/senseamp.va")
+MODULES = ("vA_modules/Isub.va", "vA_modules/edge_pulse_rev.va", "vA_modules/senseamp.va")
 MC = "MONTE_CARLO_CONFIG"
 VAR = "VARIATION_CONFIG"
 

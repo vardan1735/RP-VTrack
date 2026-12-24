@@ -73,9 +73,9 @@ The recipe inside the container is equivalent to:
 
 ```bash
 buildxyceplugin -o /workspace/dram_bundle \
-    /workspace/va_modules/Isub.va \
-    /workspace/va_modules/edge_pulse_rev.va \
-    /workspace/va_modules/senseamp.va /workspace
+    /workspace/vA_modules/Isub.va \
+    /workspace/vA_modules/edge_pulse_rev.va \
+    /workspace/vA_modules/senseamp.va /workspace
 ```
 
 The verification stage tests Xyce with a simple known-result circuit and separately loads the compiled DRAM plugin. This establishes bootstrap readiness, not the reproduction of a DRAM disturbance experiment.
