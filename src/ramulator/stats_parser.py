@@ -23,16 +23,19 @@ def command_counts(path: Path) -> dict[str, int]:
     """Official CommandCounter CSV; reject unknown structure/duplicate rows."""
     with path.open(newline="", encoding="utf-8") as file:
         rows = list(csv.reader(file))
-    if not rows or [x.strip().lower() for x in rows[0]] != ["command", "count"]:
-        raise ValueError("unexpected CommandCounter CSV header")
+    if not rows:
+        raise ValueError("empty CommandCounter CSV")
+    has_header = [x.strip().lower() for x in rows[0]] == ["command", "count"]
     result: dict[str, int] = {}
-    for row in rows[1:]:
+    for row in (rows[1:] if has_header else rows):
         if len(row) != 2 or not row[0].strip() or not row[1].strip().isascii() or not row[1].strip().isdigit():
             raise ValueError("malformed command count row")
         key = row[0].strip()
         if key in result:
             raise ValueError(f"duplicate command counter: {key}")
         result[key] = int(row[1])
+    if not has_header and set(result) != {"ACT", "PREpb", "RD", "WR", "REFab"}:
+        raise ValueError("unknown headerless CommandCounter schema")
     return result
 
 
