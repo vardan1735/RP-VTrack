@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "summary_sha256": {
+    "cross_layer_validation": "f389be20819e787b4eef8093e19a8a8aaff5d3dfb520fdd61ddb350dd01c98bf",
+    "native_ordinary_benchmark": "089d0839a13681c5c2bbcd0de1617751936512b46454b0efb3c8cd7ff414c2ff",
+    "native_data_cache": "68b7ac0d3750c785f37d444b290d60b47f7e102916b31ffc203afd0269a54533",
+    "native_cache_pressure": "a0f51240279cf2db496b15466edc8e4794392745a0d4e2017352e2360dc95080",
+    "native_llc_service": "109b3ca0ea788009c3bd8e2208b7f220dfcab78083d1d1682f3877268af3d9f2"
+  }
+}
